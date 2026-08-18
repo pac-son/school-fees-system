@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" 
+  url      = env("DATABASE_URL")
+}
+
+// Defines the 3 main actors in the system
+enum Role {
+  ADMIN
+  BURSAR
+  PARENT
+}
+
+// Tracks the status of fees
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  phone         String?   @unique // Crucial for sending SMS Reminders!
+  password      String    // Hashed password for security
+  role          Role      @default(PARENT)
+  
+  // Relationships
+  students      Student[] // A parent can have multiple students
+  notifications NotificationLog[] // Tracks SMS sent to this parent
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Student {
+  id              String        @id @default(cuid())
+  firstName       String
+  lastName        String
+  admissionNumber String        @unique
+  classLevel      String        // e.g., JSS1, SS2, SS3
+  
+  // Link student to a Parent (User)
+  parentId        String
+  parent          User          @relation(fields: [parentId], references: [id])
+  
+  feeInvoices     FeeInvoice[]
+  
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model FeeInvoice {
+  id              String        @id @default(cuid())
+  
+  // Link invoice to a Student
+  studentId       String
+  student         Student       @relation(fields: [studentId], references: [id])
+  
+  term            String        // e.g., First Term
+  academicSession String        // e.g., 2026/2027
+  
+  totalAmount     Float         // Total fees expected
+  amountPaid      Float         @default(0) // How much has been paid so far
+  status          PaymentStatus @default(PENDING)
+  dueDate         DateTime      // The deadline that triggers the reminder system
+  
+  payments        Payment[]
+  
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Payment {
+  id            String     @id @default(cuid())
+  
+  // Link payment to a specific invoice
+  invoiceId     String
+  invoice       FeeInvoice @relation(fields: [invoiceId], references: [id])
+  
+  amount        Float
+  reference     String     @unique // Paystack reference or manual receipt number
+  paymentMethod String     // e.g., "ONLINE" or "MANUAL"
+  paymentDate   DateTime   @default(now())
+}
+
+// Audit trail as required by the project methodology
+model NotificationLog {
+  id        String   @id @default(cuid())
+  
+  // Who received it
+  parentId  String
+  parent    User     @relation(fields: [parentId], references: [id])
+  
+  message   String   @db.Text // The actual SMS content sent
+  type      String   // e.g., "SMS" or "EMAIL"
+  status    String   // e.g., "SENT", "DELIVERED", "FAILED"
+  sentAt    DateTime @default(now())
+}
