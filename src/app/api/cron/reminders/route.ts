@@ -85,12 +85,13 @@ export async function GET(request: Request) {
             console.log(`[DEV MODE] Simulating email to ${parent.email}: ${subject}`);
             
             // Uncomment the line below when you have real SMTP credentials
-            // await transporter.sendMail({ from: '"School Admin" <admin@school.com>', to: parent.email, subject, text: messageText });
+            await transporter.sendMail({ from: '"School Admin" <emmanuel.koki4@gmail.com>', to: parent.email, subject, text: messageText });
             
             dispatchStatus = "SUCCESS"; // [cite: 84]
             sentCount++;
           } catch (error: any) {
             errorMessage = error.message;
+            console.error("Nodemailer Error:", errorMessage);
           }
         }
 
